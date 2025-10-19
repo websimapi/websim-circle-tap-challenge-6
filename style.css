@@ -225,9 +225,9 @@ button:active {
 
 .leaderboard-entry {
     display: grid;
-    grid-template-columns: 30px 40px 1fr auto;
+    grid-template-columns: 30px 40px 1fr auto auto;
     align-items: center;
-    gap: 15px;
+    gap: 10px;
     background-color: var(--primary-color);
     padding: 10px;
     border-radius: 8px;
@@ -257,6 +257,7 @@ button:active {
     font-weight: bold;
     font-size: 1.2rem;
     color: var(--accent-color);
+    margin-right: 5px; /* Add some space before the button */
 }
 
 #close-leaderboard-btn {

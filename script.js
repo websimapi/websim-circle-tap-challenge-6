@@ -52,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let level = 1, tapsThisLevel, tapsForNextLevel;
     let currentColorHsl, targetColorHsl;
     let lastGameData = {};
+    let rankedPlayersData = []; // To store leaderboard data with replays
 
     const difficulties = {
         easy: { speed: 1.2 * Math.PI, size: 0.4, trackWidthFactor: 0.12 }, 
@@ -406,7 +407,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     closeReplayBtn.addEventListener('click', () => {
         replayContainer.classList.add('hidden');
-        gameOverMenu.classList.remove('hidden');
+        // Check if we came from the leaderboard or game over screen
+        if (!leaderboardView.classList.contains('hidden')) {
+            leaderboardView.classList.remove('hidden');
+        } else {
+            gameOverMenu.classList.remove('hidden');
+        }
         const event = new CustomEvent('hideReplay');
         window.dispatchEvent(event);
     });
@@ -445,6 +451,7 @@ document.addEventListener('DOMContentLoaded', () => {
         startMenu.classList.add('hidden');
         leaderboardView.classList.remove('hidden');
         leaderboardList.innerHTML = '<p>Loading scores...</p>';
+        rankedPlayersData = []; // Clear old data
 
         try {
             const allRecords = await new Promise(resolve => {
@@ -476,19 +483,27 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const rankedPlayers = allRecords.map(record => {
-                const highestScore = record.scores.reduce((max, current) => current.score > max ? current.score : max, 0);
+                const bestGame = record.scores.reduce((best, current) => {
+                    return (!best || current.score > best.score) ? current : best;
+                }, null);
+                
                 return {
                     username: record.username,
-                    highestScore,
+                    highestScore: bestGame ? bestGame.score : 0,
+                    bestGameData: bestGame,
                 };
-            }).sort((a, b) => b.highestScore - a.highestScore);
+            }).filter(p => p.bestGameData)
+              .sort((a, b) => b.highestScore - a.highestScore);
+            
+            rankedPlayersData = rankedPlayers; // Store for later access
 
             leaderboardList.innerHTML = rankedPlayers.map((player, index) => `
-                <div class="leaderboard-entry">
+                <div class="leaderboard-entry" data-index="${index}">
                     <div class="rank">${index + 1}</div>
                     <img class="avatar" src="https://images.websim.com/avatar/${player.username}" alt="${player.username}'s avatar">
                     <div class="username">${player.username}</div>
                     <div class="score">${player.highestScore}</div>
+                    <button class="watch-replay-btn" data-index="${index}">Watch</button>
                 </div>
             `).join('');
 
@@ -502,6 +517,39 @@ document.addEventListener('DOMContentLoaded', () => {
         leaderboardView.classList.add('hidden');
         startMenu.classList.remove('hidden');
     }
+
+    leaderboardList.addEventListener('click', async (e) => {
+        if (e.target.classList.contains('watch-replay-btn')) {
+            const index = e.target.dataset.index;
+            const playerData = rankedPlayersData[index];
+            if (playerData && playerData.bestGameData && playerData.bestGameData.replayData) {
+                
+                const replayData = playerData.bestGameData.replayData;
+
+                // Ensure the replay has the user info for display
+                if (!replayData.config.currentUser) {
+                    try {
+                        // We fetch the avatar/username of the player from the leaderboard record, not the current user.
+                         replayData.config.currentUser = {
+                             username: playerData.username,
+                             avatar_url: `https://images.websim.com/avatar/${playerData.username}`
+                         };
+                    } catch (error) {
+                        console.error("Could not get user for replay:", error);
+                        replayData.config.currentUser = null;
+                    }
+                }
+
+                leaderboardView.classList.add('hidden');
+                replayContainer.classList.remove('hidden');
+
+                const event = new CustomEvent('showReplay', {
+                    detail: replayData
+                });
+                window.dispatchEvent(event);
+            }
+        }
+    });
 
     submitScoreBtn.addEventListener('click', submitScore);
     leaderboardBtn.addEventListener('click', showLeaderboard);
