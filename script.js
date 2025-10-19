@@ -423,15 +423,31 @@ document.addEventListener('DOMContentLoaded', () => {
         submitScoreBtn.textContent = 'Submitting...';
         try {
             const currentUser = await window.websim.getCurrentUser();
-            const userRecords = room.collection('leaderboard_scores_v1').filter({ username: currentUser.username }).getList();
             
-            if (userRecords.length > 0) {
+            // Asynchronously get user records to avoid race conditions on load
+            const userRecords = await new Promise(resolve => {
+                const collection = room.collection('leaderboard_scores_v1').filter({ username: currentUser.username });
+                let unsubscribe;
+
+                const timeout = setTimeout(() => {
+                    if (unsubscribe) unsubscribe();
+                    resolve(collection.getList()); // Resolve with whatever we have after 2s
+                }, 2000);
+
+                unsubscribe = collection.subscribe(records => {
+                    clearTimeout(timeout);
+                    if (unsubscribe) unsubscribe(); // only resolve once
+                    resolve(records);
+                });
+            });
+
+            if (userRecords && userRecords.length > 0) {
                 // User exists, update their record
                 const userRecord = userRecords[0];
                 const updatedScores = [...(userRecord.scores || []), lastGameData];
                 await room.collection('leaderboard_scores_v1').update(userRecord.id, { scores: updatedScores });
             } else {
-                // New user, create a record
+                // New user, create a record. Username is added automatically.
                 await room.collection('leaderboard_scores_v1').create({
                     scores: [lastGameData]
                 });
@@ -454,28 +470,23 @@ document.addEventListener('DOMContentLoaded', () => {
         rankedPlayersData = []; // Clear old data
 
         try {
+             // Await the full list of scores
             const allRecords = await new Promise(resolve => {
+                const collection = room.collection('leaderboard_scores_v1');
                 let unsubscribe;
                 
-                const timeoutId = setTimeout(() => {
-                    if (unsubscribe) {
-                        unsubscribe();
-                    }
-                    // Resolve with whatever has been fetched so far after a timeout
-                    resolve(room.collection('leaderboard_scores_v1').getList()); 
+                const timeout = setTimeout(() => {
+                    if (unsubscribe) unsubscribe();
+                    resolve(collection.getList());
                 }, 2500);
 
-                unsubscribe = room.collection('leaderboard_scores_v1').subscribe(records => {
-                    // The subscription can fire immediately with an empty array while loading.
-                    // We resolve here, which might be with an empty list, but it will be fast.
-                    // The timeout will handle cases where the network is slow or the collection is truly empty.
-                    clearTimeout(timeoutId);
-                    if (unsubscribe) {
-                       unsubscribe();
-                    }
+                unsubscribe = collection.subscribe(records => {
+                    clearTimeout(timeout);
+                    if (unsubscribe) unsubscribe();
                     resolve(records);
                 });
             });
+
 
             if (!allRecords || allRecords.length === 0) {
                 leaderboardList.innerHTML = '<p>No scores submitted yet. Be the first!</p>';
