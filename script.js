@@ -448,16 +448,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             const allRecords = await new Promise(resolve => {
-                const unsubscribe = room.collection('leaderboard_scores_v1').subscribe(records => {
-                    if (records.length > 0 || records) { // Check for empty array too
-                        resolve(records);
+                let unsubscribe;
+                
+                const timeoutId = setTimeout(() => {
+                    if (unsubscribe) {
                         unsubscribe();
                     }
+                    // Resolve with whatever has been fetched so far after a timeout
+                    resolve(room.collection('leaderboard_scores_v1').getList()); 
+                }, 2500);
+
+                unsubscribe = room.collection('leaderboard_scores_v1').subscribe(records => {
+                    // The subscription can fire immediately with an empty array while loading.
+                    // We resolve here, which might be with an empty list, but it will be fast.
+                    // The timeout will handle cases where the network is slow or the collection is truly empty.
+                    clearTimeout(timeoutId);
+                    if (unsubscribe) {
+                       unsubscribe();
+                    }
+                    resolve(records);
                 });
-                setTimeout(() => { // Timeout to prevent infinite wait on empty collection
-                    resolve(room.collection('leaderboard_scores_v1').getList());
-                    unsubscribe();
-                }, 2000);
             });
 
             if (!allRecords || allRecords.length === 0) {
