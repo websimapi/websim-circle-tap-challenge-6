@@ -494,6 +494,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const rankedPlayers = allRecords.map(record => {
+                if (!record.scores || record.scores.length === 0) return null;
+
                 const bestGame = record.scores.reduce((best, current) => {
                     return (!best || current.score > best.score) ? current : best;
                 }, null);
@@ -503,24 +505,41 @@ document.addEventListener('DOMContentLoaded', () => {
                     highestScore: bestGame ? bestGame.score : 0,
                     gamesPlayed: record.scores.length,
                     bestGameData: bestGame,
+                    allScores: record.scores.sort((a,b) => b.score - a.score), // Store all scores, sorted
                 };
-            }).filter(p => p.bestGameData)
+            }).filter(p => p && p.bestGameData)
               .sort((a, b) => b.highestScore - a.highestScore);
             
             rankedPlayersData = rankedPlayers; // Store for later access
 
-            leaderboardList.innerHTML = rankedPlayers.map((player, index) => `
-                <div class="leaderboard-entry" data-index="${index}">
-                    <div class="rank">${index + 1}</div>
-                    <img class="avatar" src="https://images.websim.com/avatar/${player.username}" alt="${player.username}'s avatar">
-                    <div class="user-info">
-                        <div class="username">${player.username}</div>
-                        <div class="games-played">${player.gamesPlayed} ${player.gamesPlayed === 1 ? 'game' : 'games'}</div>
+            leaderboardList.innerHTML = rankedPlayers.map((player, index) => {
+                const scoreListHtml = player.allScores.map((game, scoreIndex) => `
+                    <div class="score-entry">
+                        <div>
+                            <span class="score-entry-score">Score: ${game.score}</span>
+                            <small class="score-entry-date">${new Date(game.timestamp).toLocaleDateString()}</small>
+                        </div>
+                        <button class="watch-replay-btn" data-index="${index}" data-score-index="${scoreIndex}">Watch</button>
                     </div>
-                    <div class="score">${player.highestScore}</div>
-                    <button class="watch-replay-btn" data-index="${index}">Watch</button>
-                </div>
-            `).join('');
+                `).join('');
+
+                return `
+                    <div class="leaderboard-entry-wrapper">
+                        <div class="leaderboard-entry" data-index="${index}">
+                            <div class="rank">${index + 1}</div>
+                            <img class="avatar" src="https://images.websim.com/avatar/${player.username}" alt="${player.username}'s avatar">
+                            <div class="user-info">
+                                <div class="username">${player.username}</div>
+                                <div class="games-played">${player.gamesPlayed} ${player.gamesPlayed === 1 ? 'game' : 'games'}</div>
+                            </div>
+                            <div class="score">${player.highestScore}</div>
+                            <button class="watch-replay-btn" data-index="${index}">Watch Best</button>
+                        </div>
+                        <div class="score-list-container hidden">
+                            ${scoreListHtml}
+                        </div>
+                    </div>`
+                }).join('');
 
         } catch (error) {
             console.error("Error fetching leaderboard:", error);
@@ -534,25 +553,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     leaderboardList.addEventListener('click', async (e) => {
-        if (e.target.classList.contains('watch-replay-btn')) {
-            const index = e.target.dataset.index;
+        const watchBtn = e.target.closest('.watch-replay-btn');
+        const entry = e.target.closest('.leaderboard-entry');
+
+        if (watchBtn) {
+            e.stopPropagation(); // Prevent the entry from toggling when clicking a button
+            const index = watchBtn.dataset.index;
+            const scoreIndex = watchBtn.dataset.scoreIndex; // Undefined for "Watch Best"
             const playerData = rankedPlayersData[index];
-            if (playerData && playerData.bestGameData && playerData.bestGameData.replayData) {
-                
-                const replayData = playerData.bestGameData.replayData;
+            
+            const gameData = scoreIndex !== undefined
+                ? playerData.allScores[scoreIndex]
+                : playerData.bestGameData;
+
+            if (playerData && gameData && gameData.replayData) {
+                const replayData = gameData.replayData;
 
                 // Ensure the replay has the user info for display
                 if (!replayData.config.currentUser) {
-                    try {
-                        // We fetch the avatar/username of the player from the leaderboard record, not the current user.
-                         replayData.config.currentUser = {
-                             username: playerData.username,
-                             avatar_url: `https://images.websim.com/avatar/${playerData.username}`
-                         };
-                    } catch (error) {
-                        console.error("Could not get user for replay:", error);
-                        replayData.config.currentUser = null;
-                    }
+                     replayData.config.currentUser = {
+                         username: playerData.username,
+                         avatar_url: `https://images.websim.com/avatar/${playerData.username}`
+                     };
                 }
 
                 leaderboardView.classList.add('hidden');
@@ -562,6 +584,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     detail: replayData
                 });
                 window.dispatchEvent(event);
+            }
+        } else if (entry) {
+            // Toggle the score list
+            const scoreList = entry.nextElementSibling;
+            if (scoreList && scoreList.classList.contains('score-list-container')) {
+                scoreList.classList.toggle('hidden');
+                entry.classList.toggle('expanded');
             }
         }
     });

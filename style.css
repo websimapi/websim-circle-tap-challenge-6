@@ -223,15 +223,28 @@ button:active {
     gap: 10px;
 }
 
+.leaderboard-entry-wrapper {
+    background-color: var(--primary-color);
+    border-radius: 8px;
+    transition: background-color 0.2s;
+}
+
 .leaderboard-entry {
     display: grid;
     grid-template-columns: 30px 40px 1fr auto auto;
     align-items: center;
     gap: 10px;
-    background-color: var(--primary-color);
     padding: 10px;
-    border-radius: 8px;
     font-size: 1rem;
+    cursor: pointer;
+    border-radius: 8px; /* For when it's not expanded */
+    transition: border-radius 0.2s ease-in-out;
+}
+
+.leaderboard-entry.expanded {
+    background-color: #2a2a4e; /* Slightly lighter to show it's active */
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
 }
 
 .leaderboard-entry .rank {
@@ -269,6 +282,51 @@ button:active {
     font-size: 1.2rem;
     color: var(--accent-color);
     margin-right: 5px; /* Add some space before the button */
+}
+
+.score-list-container {
+    padding: 0 10px 10px 10px; /* Match entry padding */
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 500px;
+    overflow-y: auto;
+    transition: max-height 0.3s ease-in-out;
+}
+
+.score-list-container.hidden {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    overflow: hidden;
+}
+
+.score-entry {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--secondary-color);
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+.score-entry > div {
+    display: flex;
+    flex-direction: column;
+}
+
+.score-entry-score {
+    font-weight: bold;
+}
+
+.score-entry-date {
+    font-size: 0.75rem;
+    color: #aaa;
+}
+
+.score-entry .watch-replay-btn {
+    padding: 8px 12px;
+    font-size: 0.9rem;
 }
 
 #close-leaderboard-btn {
