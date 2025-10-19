@@ -501,6 +501,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return {
                     username: record.username,
                     highestScore: bestGame ? bestGame.score : 0,
+                    gamesPlayed: record.scores.length,
                     bestGameData: bestGame,
                 };
             }).filter(p => p.bestGameData)
@@ -512,7 +513,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="leaderboard-entry" data-index="${index}">
                     <div class="rank">${index + 1}</div>
                     <img class="avatar" src="https://images.websim.com/avatar/${player.username}" alt="${player.username}'s avatar">
-                    <div class="username">${player.username}</div>
+                    <div class="user-info">
+                        <div class="username">${player.username}</div>
+                        <div class="games-played">${player.gamesPlayed} ${player.gamesPlayed === 1 ? 'game' : 'games'}</div>
+                    </div>
                     <div class="score">${player.highestScore}</div>
                     <button class="watch-replay-btn" data-index="${index}">Watch</button>
                 </div>

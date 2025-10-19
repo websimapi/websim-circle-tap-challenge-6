@@ -246,11 +246,22 @@ button:active {
     border-radius: 50%;
 }
 
+.user-info {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* Prevent long names from breaking layout */
+}
+
 .leaderboard-entry .username {
     font-weight: bold;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.games-played {
+    font-size: 0.8rem;
+    color: #aaa;
 }
 
 .leaderboard-entry .score {
